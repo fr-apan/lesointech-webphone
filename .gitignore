@@ -1,0 +1,35 @@
+# Backup files
+*.bak
+*.bak-*
+*.backup
+*.old
+*~
+*.swp
+*.swo
+
+# Archive files
+*.tar
+*.tar.gz
+*.zip
+
+# Environment and credentials
+.env
+.env.*
+*.pem
+*.key
+*.p12
+*.pfx
+credentials.json
+secrets.json
+
+# Logs
+*.log
+
+# Operating system files
+.DS_Store
+Thumbs.db
+
+# Development files
+node_modules/
+.idea/
+.vscode/
