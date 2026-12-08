@@ -4,51 +4,9 @@
 
 const $ = id => document.getElementById(id);
 
-/* White-label branding configuration */
-
-const BRAND = window.WEBPHONE_CONFIG || {
-
-    appName: 'Lesointech WebPhone',
-    companyName: 'Lesointech',
-    logoText: 'L',
-    tagline: 'WebRTC SIP Softphone',
-    version: '1.0.0',
-    storagePrefix: 'lesointech.phone',
-    csvFilename: 'lesointech-call-history.csv',
-    primaryColor: '#0D9488'
-
-};
-
-document.title = BRAND.appName;
-
-const brandName = document.querySelector('.brand strong');
-const brandLogo = document.querySelector('.brand .logo');
-const brandTagline = document.querySelector('.brand small');
-const brandFooter = document.querySelector('main > footer');
-
-if (brandName) {
-    brandName.textContent = BRAND.appName;
-}
-
-if (brandLogo) {
-    brandLogo.textContent = BRAND.logoText;
-}
-
-if (brandTagline) {
-    brandTagline.textContent = BRAND.tagline;
-}
-
-if (brandFooter) {
-    brandFooter.textContent =
-        BRAND.appName +
-        ' \u00b7 Your SIP provider controls call routing and charges. Keep this page open to receive calls.';
-}
-
-
-
-const prefsKey = BRAND.storagePrefix + '.v1.preferences';
-const historyKey = BRAND.storagePrefix + '.v1.history';
-const pageSizeKey = BRAND.storagePrefix + '.cdr.pageSize';
+const prefsKey = 'lesointech.phone.v1.preferences';
+const historyKey = 'lesointech.phone.v1.history';
+const pageSizeKey = 'lesointech.phone.cdr.pageSize';
 
 const fields = [
     'displayName',
@@ -254,7 +212,7 @@ function validate() {
 
     const iceServers = [];
 
-    const stun = $('stun').value.trim();
+    const stun = $('stun').value.trim() || 'stun:stun.l.google.com:19302';
 
     const turn = $('turn').value.trim();
 
@@ -309,6 +267,12 @@ function disconnect() {
 
     if (current) return;
 
+    try {
+        sessionStorage.removeItem(
+            'lesointech.phone.sessionRegistration.v1'
+        );
+    } catch (_) {}
+
     const old = ua;
 
     ua = null;
@@ -357,6 +321,18 @@ $('accountForm').addEventListener('submit', e => {
         const config = validate();
 
         const password = $('password').value;
+
+        const sessionCredentials = {
+            password: password,
+            turnUser: $('turnUser').value,
+            turnPass: $('turnPass').value
+        };
+
+        try {
+            sessionStorage.removeItem(
+                'lesointech.phone.sessionRegistration.v1'
+            );
+        } catch (_) {}
 
         const auth = $('auth').value.trim();
 
@@ -441,6 +417,22 @@ $('accountForm').addEventListener('submit', e => {
         on('registered', () => {
 
             registered = true;
+
+            try {
+                if ($('remember').checked) {
+
+                    sessionStorage.setItem(
+                        'lesointech.phone.sessionRegistration.v1',
+                        JSON.stringify({
+                            user: config.user,
+                            domain: config.domain,
+                            wss: config.wss,
+                            credentials: sessionCredentials
+                        })
+                    );
+
+                }
+            } catch (_) {}
 
             status('Registered', 'ok');
 
@@ -1988,7 +1980,7 @@ $('export').onclick = () => {
 
     a.href = url;
 
-    a.download = BRAND.csvFilename;
+    a.download = 'lesointech-call-history.csv';
 
     a.click();
 
@@ -2055,7 +2047,7 @@ if (footer) {
 
             new Date().getFullYear() +
 
-            ' ' + BRAND.companyName + '.';
+            ' Lesointech. All rights reserved.';
     };
 
     updateCopyright();
@@ -2068,17 +2060,63 @@ if (footer) {
  *    RESTORE ACCOUNT PREFERENCES
  *    ========================================= */
 
+function persistAccountPreferences() {
+
+    try {
+
+        if ($('remember').checked) {
+
+            prefs = Object.fromEntries(
+                fields.map(k => [k, $(k).value])
+            );
+
+            localStorage.setItem(
+                prefsKey,
+                JSON.stringify(prefs)
+            );
+
+        } else {
+
+            prefs = {};
+            localStorage.removeItem(prefsKey);
+        }
+
+    } catch (error) {
+
+        console.error('Account preferences storage failed:', error);
+
+        notify('Unable to save account settings on this device.');
+    }
+}
+
 for (const k of fields) {
 
     if (typeof prefs[k] === 'string') {
 
         $(k).value = prefs[k];
     }
+
+    $(k).addEventListener('input', () => {
+
+        if ($('remember').checked) {
+            persistAccountPreferences();
+        }
+    });
+
+    $(k).addEventListener('change', () => {
+
+        if ($('remember').checked) {
+            persistAccountPreferences();
+        }
+    });
 }
 
-$('remember').checked =
+$('remember').checked = Object.keys(prefs).length > 0;
 
-    Object.keys(prefs).length > 0;
+$('remember').addEventListener(
+    'change',
+    persistAccountPreferences
+);
 
 
 /* =========================================
@@ -2137,5 +2175,63 @@ if (!window.JsSIP) {
 update();
 
 renderHistory();
+
+/* SESSION AUTO REGISTRATION */
+
+$('remember').addEventListener('change', () => {
+    if (!$('remember').checked) {
+        try {
+            sessionStorage.removeItem(
+                'lesointech.phone.sessionRegistration.v1'
+            );
+        } catch (_) {}
+    }
+});
+
+setTimeout(() => {
+
+    try {
+
+        if (ua || current || !$('remember').checked) {
+            return;
+        }
+
+        const saved = JSON.parse(
+            sessionStorage.getItem(
+                'lesointech.phone.sessionRegistration.v1'
+            ) || 'null'
+        );
+
+        if (!saved || !saved.credentials ||
+            !saved.credentials.password) {
+            return;
+        }
+
+        if (
+            saved.user !== $('user').value.trim() ||
+            saved.domain !== $('domain').value.trim() ||
+            saved.wss !== $('wss').value.trim()
+        ) {
+            return;
+        }
+
+        $('password').value =
+            saved.credentials.password;
+
+        $('turnUser').value =
+            saved.credentials.turnUser || '';
+
+        $('turnPass').value =
+            saved.credentials.turnPass || '';
+
+        $('accountForm').requestSubmit();
+
+    } catch (error) {
+
+        console.error('Auto registration failed', error);
+
+    }
+
+}, 800);
 
 })();

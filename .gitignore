@@ -33,3 +33,10 @@ Thumbs.db
 node_modules/
 .idea/
 .vscode/
+
+*.bak*
+*.backup*
+*.log
+*.tar.gz
+.env
+node_modules/
