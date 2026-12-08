@@ -47,7 +47,7 @@ Use this feature only on trusted devices.
 
 ## Release
 
-Current release candidate: v1.0.0-rc.2
+Latest stable release: [v1.0.0](https://github.com/fr-apan/lesointech-webphone/releases/tag/v1.0.0)
 
 ## License
 
